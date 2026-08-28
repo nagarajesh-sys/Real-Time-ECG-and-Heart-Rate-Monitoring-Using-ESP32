@@ -1,0 +1,62 @@
+/*
+  Real-Time ECG & Heart Rate Monitoring
+  Board: ESP32
+  Sensor: AD8232 ECG Module
+*/
+
+#define ECG_PIN 34        // AD8232 OUTPUT
+#define LO_PLUS 25        // LO+
+#define LO_MINUS 26       // LO-
+
+int ecgValue;
+int threshold = 550;
+
+unsigned long lastBeat = 0;
+int bpm = 0;
+bool beatDetected = false;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(LO_PLUS, INPUT);
+  pinMode(LO_MINUS, INPUT);
+
+  Serial.println("ECG Monitoring Started");
+}
+
+void loop() {
+
+  // Check electrode connection
+  if ((digitalRead(LO_PLUS) == 1) || (digitalRead(LO_MINUS) == 1)) {
+    Serial.println("Leads Off!");
+    delay(10);
+    return;
+  }
+
+  ecgValue = analogRead(ECG_PIN);
+
+  // Simple peak detection for heart rate
+  if (ecgValue > threshold && !beatDetected) {
+
+    beatDetected = true;
+
+    unsigned long currentTime = millis();
+    unsigned long interval = currentTime - lastBeat;
+
+    if (interval > 300) {           // Ignore noise
+      bpm = 60000 / interval;
+      lastBeat = currentTime;
+    }
+  }
+
+  if (ecgValue < threshold - 40) {
+    beatDetected = false;
+  }
+
+  // Send ECG value and BPM
+  Serial.print(ecgValue);
+  Serial.print(",");
+  Serial.println(bpm);
+
+  delay(4);     // ~250 Hz sampling
+}
